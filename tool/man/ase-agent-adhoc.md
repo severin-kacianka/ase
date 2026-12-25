@@ -1156,7 +1156,9 @@ invocation:
   and its `assignee` (a name, `none`, or `previous`, but not with
   `--unclaimed`), where an omitted field (or `undefined` for all) keeps
   the configured settling, and a failed hook keeps the configured
-  settling (and is warned about).
+  settling (and is warned about). For a `phase` agent, it also decides
+  on a task whose preparing or finishing failed (e.g., as its change set
+  could not be committed), with this failure as the only reason.
 
 - `finish(task, outcome, job, ctx)`:
   The finishing of the job in its working directory, after the
