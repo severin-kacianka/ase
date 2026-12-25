@@ -2,6 +2,23 @@
 ChangeLog
 =========
 
+2.2.3 (2026-12-XX)
+------------------
+
+-   FEATURE [code, docs]: Lean Agents for Unattended Fleets
+    The agent definitions `lean-implementer`, `lean-prover`, and `lean-integrator` in `.ase/agents/`
+    implement a released task plan, prove each of its claims, send a refuted task back for repair, and
+    ask the user only with a concrete question. Their prompts are self-contained instead of skills.
+
+-   IMPROVEMENT [code, docs]: Agent Hook `settle` on Failed Preparing and Finishing
+    The hook `settle` of agents of `type: phase` now also decides on a task whose preparing or
+    finishing failed in the engine (e.g., as its change set could not be committed), so it can hand
+    over the task to a human with the reason of the failure.
+
+-   BUGFIX [code]: Commit of Change Sets in Projects Ignoring `.ase`
+    `ase agent` now also commits the change set of a task if `.gitignore` lists the entire `.ase`
+    directory and the worktree contains one, as Git refuses to exclude an ignored path explicitly.
+
 2.2.2 (2026-12-23)
 ------------------
 
