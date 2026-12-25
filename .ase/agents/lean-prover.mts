@@ -31,10 +31,14 @@ const proofClean = async (task: AgentHookTask, job: AgentHookJob, ctx: AgentHook
 const results = (output: readonly string[]): { title: string, pass: boolean }[] =>
     output.flatMap((line) => {
         const m = /^\W*POINT\W+(.+?)\W*:\W*(PASS|FAIL)\b/.exec(line)
-        return m === null ? [] : [ { title: m[1].replace(/^[A-Z]{3}\W*:\s*/, "").trim().toLowerCase(), pass: m[2] === "PASS" } ]
+        return m === null ? [] : [ { title: m[1], pass: m[2] === "PASS" } ]
     })
-const same = (title: string, point: { title: string }): boolean =>
-    title.replace(/\W+/g, "") === point.title.toLowerCase().replace(/\W+/g, "")
+
+/*  whether a reported title is the one of a point, with or without a kind ("CON: <title>", "CON <title>")  */
+const same = (title: string, point: { title: string }): boolean => {
+    const plain = (text: string) => text.toLowerCase().replace(/\W+/g, "")
+    return [ title, title.replace(/^[A-Z]{3}\b/, "") ].some((text) => plain(text) === plain(point.title))
+}
 
 export default {
     definition:  "builtin:qualifier-qualify",
