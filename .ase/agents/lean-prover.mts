@@ -12,7 +12,7 @@ import path from "node:path"
 
 import type { AgentDefinition, AgentHookContext, AgentHookJob, AgentHookTask } from "@rse/ase"
 import { paramsCommon, projectRoot, tagRetry, run, planPoints, isClaim, isActive,
-    markPlan, blockedBy, escalate, failedBy, notify } from "./lean/common.mts"
+    markPlan, blockedBy, escalate, failedBy, notify, failed, guard, promptIdle } from "./lean/common.mts"
 
 /*  the maximum size of a text passed within the prompt (see the implementer)  */
 const promptMax = 48 * 1024
@@ -57,14 +57,17 @@ export default {
     verdict:     { label: "PROOF VERDICT", allow: [ "PROVEN", "REFUTED", "BLOCKED" ] },
     attach:      { output: "proof" },
     hooks: {
-        prepare: async (task, job, ctx) => {
+        prepare: async (task, job, ctx) => guard(ctx, task, undefined, async () => {
+            /*  the engine leaves a task in "IMPLEMENTED", even if its change set was not committed  */
+            if (task.tags.includes("ase-agent-implementer:failed"))
+                throw new Error("the change set was not committed or published by the implementer, see its log, and commit or discard it")
             const changeset = ctx.flow(task, "Changeset")
             if (changeset?.type === "branch") {
                 await proofClean(task, job, ctx)
                 await run(ctx, "git", [ "worktree", "add", "--quiet", "--force", "--detach", proofDir(task, job), changeset.name ], { cwd: job.dir })
             }
-        },
-        prompt: async (task, _prompt, job, ctx) => {
+        }),
+        prompt: async (task, _prompt, job, ctx) => guard(ctx, task, promptIdle, async () => {
             const changeset = ctx.flow(task, "Changeset")
             const source    = ctx.flow(task, "Source")
             const branch    = changeset?.type === "branch"
@@ -98,7 +101,8 @@ export default {
                 diff.length <= promptMax ? `<changeset>\n${diff.trim()}\n</changeset>` :
                     `Read the change set with: cd ${job.dir} && git ${diffArgs.map((arg) => `"${arg}"`).join(" ")}`
             ].join("\n") }
-        },
+        }),
+        model: (task, _model, _job, ctx) => failed(task) ? ctx.params["confirm-model"] : undefined,
 
         /*  never accept a proof with a failed point, or without evidence for every claim  */
         verdict: async (task, result, ctx) => {
@@ -120,7 +124,7 @@ export default {
                 return undefined
             const { output, verdict } = outcome.result
             const evidence = output.filter((line) => /\bPOINT\b.*\bFAIL\b/.test(line)).join("\n")
-            const rework   = async () => ctx.update(task, { tags: { remove: [ "ase-agent-implementer" ] } })
+            const rework   = async () => ctx.update(task, { tags: { remove: [ "ase-agent-implementer", "ase-agent-implementer:failed" ] } })
             if (outcome.success && verdict === "PROVEN") {
                 await ctx.update(task, { tags: { remove: [ tagRetry ] } })
                 await notify(ctx, task, "proven", `Task "${task.id}" is implemented and proven.`)
@@ -140,7 +144,7 @@ export default {
             const blocked  = blockedBy(output)
             const question = blocked !== "" ? blocked : verdict === "REFUTED" ?
                 "The implementation still fails its proof after all retries. Should the plan change, or be tried again?" :
-                failedBy(outcome)
+                failedBy(task, outcome)
             await rework()
             return { state: "DECLINED", tag: null, assignee: await escalate(ctx, task, question, evidence) }
         },

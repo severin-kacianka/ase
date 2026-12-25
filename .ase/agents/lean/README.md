@@ -13,7 +13,7 @@ A task they cannot finish is parked (`STALLED`, `DECLINED`, `DEFERRED`), has the
 tag `ase-agent-question` and the question attached, and is assigned to the user.
 
 They need the task lifecycle `enterprise` and a `branch:` changeset, and are used
-by the following `.ase/fleet.yaml`. Without the section `integrator`, a task ends
+by the following `.ase/fleet.yaml`. Without the section `lean-integrator`, a task ends
 in `QUALIFIED` and is merged by the user.
 
 ```yaml
@@ -22,17 +22,14 @@ default:
     parallel: 1
     timeout:  30m
 
-implementer:
-    kind:     lean-implementer
+lean-implementer:
 
-prover:
-    kind:     lean-prover
+lean-prover:
     params:
         retries: 2
         notify:  'notify-send "$ASE_TASK_ID: $ASE_EVENT" "$ASE_MESSAGE"'
 
-integrator:
-    kind:     lean-integrator
+lean-integrator:
 ```
 
 The other parameters are described in `common.mts` (`paramsCommon`) and at the

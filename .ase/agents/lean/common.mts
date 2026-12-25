@@ -7,7 +7,7 @@
 /*  the functionality shared by the lean agents (in a sub-directory, as every file
     directly in ".ase/agents/" is discovered as an agent kind of its own)  */
 
-import type { AgentHookContext, AgentHookTask, AgentHookOutcome, AgentParam } from "@rse/ase"
+import type { AgentHookContext, AgentHookTask, AgentHookOutcome, AgentHookPrompt, AgentParam } from "@rse/ase"
 
 /*  the project root the agent was started in (where "ase" finds the task store,
     also if the job runs in the clone of "--repo" or in a nested worktree)  */
@@ -27,6 +27,34 @@ export const paramsCommon: Record<string, AgentParam> = {
     "notify": {
         desc:    "shell command run once a task needs the user, with $ASE_TASK_ID, $ASE_EVENT, and $ASE_MESSAGE",
         default: ""
+    },
+    "confirm-model": {
+        desc:    "model of the agent tool, if there is nothing to do for it",
+        default: "haiku"
+    }
+}
+
+/*  the prompt for the invocation of the agent tool demanded by the
+    engine, if there is nothing to do for it (see "confirm-model")  */
+export const promptIdle: AgentHookPrompt = { text: "Reply with the single word OK." }
+
+/*  the reasons why tasks could not even be prepared, as the engine does not run the hook
+    "settle" (and hence nobody asks the user) once the hooks "prepare" or "prompt" throw  */
+const failures = new Map<string, string>()
+export const failed = (task: AgentHookTask): boolean => failures.has(task.id)
+
+/*  run the operation of a hook "prepare" or "prompt", where a failure
+    is remembered for the hook "settle" instead of being thrown  */
+export const guard = async <T,>(ctx: AgentHookContext, task: AgentHookTask, idle: T, op: () => Promise<T>): Promise<T> => {
+    if (failures.has(task.id))
+        return idle
+    try {
+        return await op()
+    }
+    catch (err: unknown) {
+        failures.set(task.id, err instanceof Error ? err.message : String(err))
+        ctx.log("warning", `task cannot be processed: ${failures.get(task.id)}`)
+        return idle
     }
 }
 
@@ -128,6 +156,8 @@ export const escalate = async (ctx: AgentHookContext, task: AgentHookTask, quest
 }
 
 /*  the question for a task whose processing failed without any question of the agent tool  */
-export const failedBy = (outcome: AgentHookOutcome): string =>
-    `The agent failed on this task (${outcome.reasons.join(", ") || "unknown reason"}). ` +
-    "Should it be tried again, or does the plan have to change?"
+export const failedBy = (task: AgentHookTask, outcome: AgentHookOutcome): string => {
+    const why = failures.get(task.id) ?? (outcome.reasons.join(", ") || "unknown reason")
+    failures.delete(task.id)
+    return `The agent failed on this task (${why}). Should it be tried again, or does something have to change first?`
+}
