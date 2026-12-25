@@ -146,6 +146,9 @@ export class DefinedPhaseAgent extends PhaseAgent {
             checkout: this.def.prompt.template.names.has("source-dir"),
             commit:   this.def.finish.commit,
             snapshot: this.def.attach.changeset
+        }).catch((err: unknown) => {
+            this.core.records.set(task.id, { verdict: "", checks: [], fixed: `preparing failed: ${reason(err).split("\n")[0]}` })
+            throw err
         })
         return this.core.prepare(task, log, work, "")
     }
@@ -185,6 +188,8 @@ export class DefinedPhaseAgent extends PhaseAgent {
     /*  settle a processed task, holding off a failed and untagged one for its retry  */
     protected async settle (task: AgentTask, ok: boolean, finished: boolean, aborted: boolean,
         output: string[], log: AgentLog): Promise<void> {
+        if (!aborted)
+            await this.core.settleFailed(task, output, log)
         await super.settle(task, ok, finished, aborted, output, log)
         const failed = !aborted && !recordSuccess(this.core.records.get(task.id)) && this.label(ok, output, task) === null
         const delay  = this.core.retry(task.id, failed)
