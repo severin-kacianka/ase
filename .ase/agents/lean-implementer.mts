@@ -11,7 +11,7 @@
 
 import type { AgentDefinition } from "@rse/ase"
 import { paramsCommon, projectRoot, tagQuestion, tagRetry, branchDir, planPoints,
-    isClaim, isActive, markPlan, blockedBy, escalate, failedBy, failed, guard, promptIdle } from "./lean/common.mts"
+    isClaim, isActive, markPlan, blockedBy, escalate, failedBy } from "./lean/common.mts"
 
 /*  the maximum size of a text passed within the prompt (as a
     single process argument is limited to 128KB on Linux)  */
@@ -36,7 +36,7 @@ export default {
     verdict:     { label: "IMPLEMENTATION VERDICT", allow: [ "DONE" ] },
     success:     { criterion: [ "exit", "verdict" ] },
     hooks: {
-        prompt: async (task, _prompt, job, ctx) => guard(ctx, task, promptIdle, async () => {
+        prompt: async (task, _prompt, job, ctx) => {
             const changeset = ctx.flow(task, "Changeset")
             if (changeset?.type !== "branch" && !(changeset?.type === "worktree" && job.changesetWorktree === ""))
                 throw new Error("unsupported changeset (expected \"branch:<name>\", or \"worktree\" with \"parallel: 1\")")
@@ -70,8 +70,7 @@ export default {
                     `Read the plan with: cd ${projectRoot} && ase task load ${task.id}`,
                 ...(proof !== "" ? [ "", `<evidence>\n${proof.slice(-promptMax).trim()}\n</evidence>` ] : [])
             ].join("\n") }
-        }),
-        model: (task, _model, _job, ctx) => failed(task) ? ctx.params["confirm-model"] : undefined,
+        },
 
         /*  hand a task which was not implemented over to the user, untagged,
             so its next release lets the agent claim it again  */
@@ -79,7 +78,7 @@ export default {
             if (outcome.success || ctx.signal.aborted)
                 return undefined
             const question = blockedBy(outcome.result.output)
-            const who = await escalate(ctx, task, question !== "" ? question : failedBy(task, outcome),
+            const who = await escalate(ctx, task, question !== "" ? question : failedBy(outcome),
                 question !== "" ? "" : outcome.result.output.slice(-10).join("\n"))
             return { tag: null, assignee: who }
         },

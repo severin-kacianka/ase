@@ -10,7 +10,7 @@
     invoked once by the engine, hence by a cheap model), while all other flows use the skill  */
 
 import type { AgentDefinition } from "@rse/ase"
-import { paramsCommon, projectRoot, run, branchDir, blockedBy, escalate, failedBy, failed, guard, promptIdle } from "./lean/common.mts"
+import { paramsCommon, projectRoot, run, branchDir, blockedBy, escalate, failedBy } from "./lean/common.mts"
 
 /*  the kind of the merge per task: by plain Git, with conflicts, or by the skill (none)  */
 const merges = new Map<string, { kind: "done" | "conflict", dir: string, message: string }>()
@@ -22,10 +22,16 @@ export default {
         "Claims every QUALIFIED task unassigned or assigned to the agent into INTEGRATING, one at a time, " +
         "and squash-merges its branch into its local target branch by plain Git, leaving only merge conflicts " +
         "to the agent tool. The task becomes INTEGRATED, else DEFERRED with a question to the user.",
-    params:      { ...paramsCommon },
+    params: {
+        ...paramsCommon,
+        "confirm-model": {
+            desc:    "model of the agent tool, if there is nothing to do for it",
+            default: "haiku"
+        }
+    },
     success:     { criterion: [ "status" ], match: [] },
     hooks: {
-        prepare: async (task, job, ctx) => guard(ctx, task, undefined, async () => {
+        prepare: async (task, job, ctx) => {
             merges.delete(task.id)
             const changeset = ctx.flow(task, "Changeset")
             const target    = ctx.flow(task, "Target")
@@ -49,11 +55,11 @@ export default {
             await run(ctx, "ase", [ "task", "status", task.id, "INTEGRATED" ], { cwd: projectRoot })
             merges.set(task.id, { kind: "done", dir, message })
             ctx.log("info", `branch "${changeset.name}" squash-merged by plain Git`)
-        }),
+        },
         prompt: (task, prompt) => {
             const merge = merges.get(task.id)
-            if (failed(task) || merge?.kind === "done")
-                return promptIdle
+            if (merge?.kind === "done")
+                return "Reply with the single word OK."
             return merge === undefined ? prompt : [
                 `The squash merge of the task "${task.id}" (${task.title}) stopped with conflicts in ${merge.dir}. You run unattended.`,
                 "",
@@ -64,12 +70,12 @@ export default {
             ].join("\n")
         },
         model: (task, _model, _job, ctx) =>
-            failed(task) || merges.get(task.id)?.kind === "done" ? ctx.params["confirm-model"] : undefined,
+            merges.get(task.id)?.kind === "done" ? ctx.params["confirm-model"] : undefined,
         settle: async (task, outcome, ctx) => {
             if (outcome.success || ctx.signal.aborted)
                 return undefined
             const question = blockedBy(outcome.result.output)
-            return { tag: null, assignee: await escalate(ctx, task, question !== "" ? question : failedBy(task, outcome), "", "QUALIFIED") }
+            return { tag: null, assignee: await escalate(ctx, task, question !== "" ? question : failedBy(outcome), "", "QUALIFIED") }
         },
         finish: async (task, outcome, _job, ctx) => {
             const merge     = merges.get(task.id)
