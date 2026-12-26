@@ -9,6 +9,7 @@
     [`--help`|`-h`]
     [`--no-grill`|`-G`]
     [`--fleet`|`-f`]
+    [`--review`|`-r`]
     [*id* | *id*`:` *what* | *what*]
 
 ##  DESCRIPTION
@@ -44,6 +45,14 @@ requires the task lifecycle `enterprise`.
 
 -   `--fleet`|`-f`:
     Release the plan to the agent fleet, instead of building it yourself.
+
+-   `--review`|`-r`:
+    Let the agent fleet review the change set for severe defects like
+    crashes, data loss, or security holes, once the plan is proven. For
+    risky changes, as it costs extra. Requires `--fleet`, and applies to
+    a fleet with the agent `slim-qualifier`, while the agent `qualifier`
+    reviews every change set anyway. Without this option, an earlier
+    request for a review is withdrawn.
 
 ##  ARGUMENTS
 
@@ -83,6 +92,12 @@ Plan a change for the agent fleet:
 
 ```text
 ❯ /ase-plan --fleet add a --shout option
+```
+
+Plan a risky change, to be reviewed after its proof:
+
+```text
+❯ /ase-plan --fleet --review encrypt the stored session tokens
 ```
 
 ##  SEE ALSO

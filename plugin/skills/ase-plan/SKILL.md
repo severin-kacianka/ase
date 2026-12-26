@@ -1,6 +1,6 @@
 ---
 name: ase-plan
-argument-hint: "[--help|-h] [--no-grill|-G] [--fleet|-f] [<id> | <id>: <what> | <what>]"
+argument-hint: "[--help|-h] [--no-grill|-G] [--fleet|-f] [--review|-r] [<id> | <id>: <what> | <what>]"
 description: >
     Core command: describe a change as a task plan, clarify its open points
     in a grilling dialog, and optionally release it to the agent fleet. Use
@@ -26,7 +26,7 @@ Plan a Change
 
 <expand name="getopt"
     arg1="ase-plan"
-    arg2="--no-grill|-G --fleet|-f"
+    arg2="--no-grill|-G --fleet|-f --review|-r"
     arg3="colon-or-bare">
     $ARGUMENTS
 </expand>
@@ -45,6 +45,19 @@ Procedure
 ---------
 
 1.  **Check Fleet Precondition:**
+
+    <if condition="<getopt-option-review/> is equal `true` and <getopt-option-fleet/> is not equal `true`">
+    Only output the following <template/> and then *STOP*, after
+    expanding the hint:
+
+    <template>
+    ⧉ **ASE**: ☻ skill: **ase-plan**, ▶ ERROR: `--review` requires `--fleet`, as only the agent fleet reviews on its own
+    </template>
+
+    <expand name="core-next">
+    Next: repeat the command with `--fleet --review`, or plan without `--review` and run `/ase-check` after `/ase-build`.
+    </expand>
+    </if>
 
     <if condition="<getopt-option-fleet/> is equal `true` and <ase-project-task-lifecycle/> is not equal `enterprise`">
     Only output the following <template/> and then *STOP*, after
@@ -166,6 +179,11 @@ Procedure
         with `ase-agent-implementer` or `ase-agent-qualifier`, remove
         them with the `ase_task_edit` tool of the `ase` MCP server, as
         the agents skip a task they have already processed.
+
+        With the same tool, ensure that this key contains the tag
+        `fleet-review` if <getopt-option-review/> is `true`, and that it
+        does *not* contain it otherwise, as it asks the agent
+        `slim-qualifier` for a review of the change set after its proof.
 
     3.  <if condition="<plan/> contains a bullet-point in state `[?]`">
         Do *not* release the plan. Only output the following <template/>
