@@ -6,7 +6,8 @@ implement it, prove it, and merge it, while you do something else. They come bac
 you only with a question that you alone can answer.
 
 ```text
-❯ /ase-plan --fleet <change>           you, in Claude Code
+❯ /ase-plan <change>                   you, in Claude Code
+❯ /ase-fleet                           hand the plan over
 $ ase agent fleet start                you, once
 ```
 
@@ -67,15 +68,15 @@ needs the automatic merge to run through.
 
 Commit these files, so the working copy is clean.
 
-## 2. Plan the First Step
+## 2. Plan the First Step, and Hand It Over
 
-> `/ase-plan` is part of the core commands of pull request
-> [#203](https://github.com/rse/ase/pull/203), and its option `--review` of a small branch on top of it.
-> Without them, make a plan with `/ase-task-edit`, request a review by the key `Tags: fleet-review`
-> in its frontmatter, and release it with `/ase-task-status <id>: PLANNED`.
+> `/ase-plan` and `/ase-fleet` are part of the core commands of pull request
+> [#203](https://github.com/rse/ase/pull/203). Without them, make a plan with `/ase-task-edit`,
+> request a review by the key `Tags: fleet-review` in its frontmatter, and release it with
+> `/ase-task-status <id>: PLANNED`.
 
 ```text
-❯ /ase-plan --fleet --review expressions: minidb, a small SQL database in pure Python
+❯ /ase-plan expressions: minidb, a small SQL database in pure Python
   without sqlite3. First step: "python3 -m minidb <database>" reads SQL from the
   standard input and answers SELECT without a table, with arithmetic, comparisons,
   AND/OR/NOT, NULL, texts, and the functions LENGTH, UPPER, LOWER, and COALESCE.
@@ -86,55 +87,72 @@ ASE writes a plan, and asks you what your description leaves open. In this recor
 run nobody was there to answer, so it decided on its own, and listed the decisions:
 
 ```text
-The task `expressions` is planned and released to the fleet with status `PLANNED`; nothing is
-implemented yet. The fleet will review the change set after its proof. [...]
+The plan for task `expressions` is ready to build (status `DRAFTED`). No code has been written yet.
 
-| Topic              | Decision                                                                        |
-| Reference          | Results follow SQLite 3.46.1. [...]                                             |
-| Text in arithmetic | Text is converted to a number, so `'12abc' + 1` is `13` rather than an error.    |
-| `UPPER` and `LOWER`| They change ASCII letters only, so `UPPER('ä')` stays `'ä'`.                    |
+| Topic               | Decision in the plan                                                             |
+| Dialect             | Results follow SQLite 3.46, e.g. `7/2` is `3`, `1/0` is `NULL`, and `'abc'+1` is `1`. |
+| `UPPER` / `LOWER`   | Only ASCII letters are converted, so `ä` stays `ä`.                              |
+| Errors              | The command line stops at the first faulty statement and exits with `1`.         |
 [...]
+
+▷ hint: Next: run /ase-build to build the plan yourself, or /ase-fleet to hand it to the agent fleet.
 ```
 
 **This is where your attention pays off.** The fleet builds what the plan says. The most
 important part are the claims at its end, since each of them will be executed:
 
 ```markdown
--   [ ] CON: **Comparison results**: As in SQLite, `1 = 1.0`, `2 < 'a'`, `'B' < 'a'`, `1 < 2 < 3`,
-    `2 > 1 = 1`, and `1 <> 2` are `1`, `1 = '1'` is `0`, and `NULL = NULL` is `None`.
+-   [ ] CON: **Precedence**: Per SQLite 3.46, `NOT 1=2` is `1`, `1=NOT 0` is `1`, `3>2>1` is `0`,
+    `1=2<3` is `1`, `1 OR 0 AND 0` is `1`, and `(1 OR 0) AND 0` is `0`.
 ```
 
-This plan took 4 minutes and $3.73.
+If something is wrong, say so with `/ase-plan expressions: <change>`. Up to here, everything is the same
+as for a plan you build yourself. Now hand it over, here with a review after the proof:
+
+```text
+❯ /ase-fleet --review expressions
+
+◉ task: expressions, ◐ status: PLANNED (updated)
+
+▷ hint: Next: start the fleet with ase agent fleet start unless it is running [...]
+```
+
+The plan took 4 minutes and $2.85, and the handover 86 seconds and $1.53, as it checks the plan for
+contradictions first. A plan with open questions is not released.
 
 ## 3. Start the Fleet, and Walk Away
 
 ```text
 $ ase agent fleet start
-fleet: started (pid 1818986), logging to ".ase/agent/fleet.log"
+fleet: started (pid 1939923), logging to ".ase/agent/fleet.log"
 
 $ ase agent fleet status
-fleet: running (pid 1818986, configuration ".ase/fleet.yaml")
-  slim-implementer (slim-implementer): running (pid 1818999)
-  slim-qualifier (slim-qualifier): running (pid 1819006)
-  slim-integrator (slim-integrator): running (pid 1819014)
+fleet: running (pid 1939923, configuration ".ase/fleet.yaml")
+  slim-implementer (slim-implementer): running (pid 1939937)
+  slim-qualifier (slim-qualifier): running (pid 1939946)
+  slim-integrator (slim-integrator): running (pid 1939954)
 ```
 
 The fleet runs in the background and takes every task that is released, now or later. Watch it
 with `ase task board` or `ase agent fleet log --follow`:
 
 ```text
-11:58:49  slim-implementer  expressions: claimed task (status "PLANNED" → "IMPLEMENTING")
-12:02:56  slim-implementer  expressions: task processed successfully (status "IMPLEMENTING" → "IMPLEMENTED", [...])
-12:02:57  slim-qualifier    expressions: claimed task (status "IMPLEMENTED" → "QUALIFYING")
-12:04:26  slim-qualifier    expressions: task processed successfully (status "QUALIFYING" → "IMPLEMENTED", untagged)
-12:04:26  slim-qualifier    expressions: claimed task (status "IMPLEMENTED" → "QUALIFYING")
-12:05:47  slim-qualifier    expressions: task processed successfully (status "QUALIFYING" → "QUALIFIED", [...])
-12:05:48  slim-integrator   expressions: hook: branch "cs-expressions" squash-merged by plain Git
-12:05:51  slim-integrator   expressions: task processed successfully (status "INTEGRATED", [...])
+13:15:31  slim-implementer  expressions: claimed task (status "PLANNED" → "IMPLEMENTING")
+13:19:46  slim-implementer  expressions: task processed successfully (status "IMPLEMENTING" → "IMPLEMENTED", [...])
+13:19:46  slim-qualifier    expressions: claimed task (status "IMPLEMENTED" → "QUALIFYING")
+13:21:04  slim-qualifier    expressions: hook: proof refuted -- sent back to the implementer (1 of 2)
+13:21:04  slim-implementer  expressions: claimed task (status "PLANNED" → "IMPLEMENTING")
+13:21:53  slim-implementer  expressions: task processed successfully (status "IMPLEMENTING" → "IMPLEMENTED", [...])
+13:21:53  slim-qualifier    expressions: claimed task (status "IMPLEMENTED" → "QUALIFYING")
+13:23:13  slim-qualifier    expressions: task processed successfully (status "QUALIFYING" → "IMPLEMENTED", untagged)
+13:23:13  slim-qualifier    expressions: claimed task (status "IMPLEMENTED" → "QUALIFYING")
+13:24:37  slim-qualifier    expressions: task processed successfully (status "QUALIFYING" → "QUALIFIED", [...])
+13:24:38  slim-integrator   expressions: hook: branch "cs-expressions" squash-merged by plain Git
+13:24:40  slim-integrator   expressions: task processed successfully (status "INTEGRATED", [...])
 ```
 
-The qualifier runs twice: first the proof, then the review. Seven minutes and $2.27 later
-(the review is $0.52 of it), the first step is on `master`:
+The first proof found a wrong result, and the implementer fixed it (see below). Then came the second proof,
+and the review. Nine minutes and $3.51 later (the review is $0.63 of it), the first step is on `master`:
 
 ```text
 $ echo "SELECT 2+3*4, UPPER('dune'), NULL IS NULL;" | python3 -m minidb shop.db
@@ -148,10 +166,10 @@ task load expressions`) with one line of evidence per claim, from a session of i
 which did not write the code:
 
 ```text
-POINT Command errors: PASS `SELECT 1; SELECT FOO(1); SELECT 3` printed `1`, then `Error: no such
-    function: FOO`, exit code 1; byte `0xFF` printed `Error: input is not valid UTF-8` [...]
-POINT Untouched file: PASS `printf 'SELECT 1' | python3 -m minidb $T/no.db; ls -la $T`: expected no
-    database file; actual output `1`, exit code 0, and `no.db` does not exist
+POINT CON: Precedence: PASS `execute` of the six expressions: expected and actual `1, 1, 0, 1, 1, 0`;
+    in addition, 150000 random expressions without `%` had 0 mismatches against SQLite 3.46.1
+POINT CON: Extreme Input: PASS `execute`: 50 nested parentheses give `1`, the chain of 300 terms gives `300`,
+    100000 nested parentheses raise `minidb.Error` `expression nested too deeply` [...]
 [...]
 PROOF VERDICT: PROVEN
 ```
@@ -160,15 +178,15 @@ The proof covers what the plan says. The **review**, in one more session, looks 
 does not mention, like crashes, lost data, or security holes. Its attachment `review` reads:
 
 ```text
-FINDING MINOR UTF-8 input with a byte order mark is rejected: minidb/__main__.py:22,
-    `printf '\xef\xbb\xbfSELECT 1;' | python3 -m minidb x`; expected `1`, actual
-    `Error: near "<U+FEFF>": syntax error` [...]
+FINDING MINOR Closed output pipe prints a Python exception: `minidb/__main__.py:28`; command:
+    `python3 -c "print('SELECT 1;'*200000)" | python3 -m minidb x | head -1`. Expected a quiet stop, actual
+    `Exception ignored while flushing sys.stdout: BrokenPipeError: [Errno 32] Broken pipe` [...]
 [...]
 REVIEW VERDICT: APPROVE
 ```
 
 A `MINOR` finding is only reported. A `SEVERE` one sends the task back, like a failed claim. You choose
-the review per task (`--review`), or for all tasks of the project:
+the review per task (`/ase-fleet --review`), or for all tasks of the project:
 
 ```yaml
 slim-qualifier:
@@ -177,13 +195,13 @@ slim-qualifier:
 ```
 
 A claim without evidence is not accepted. If a claim fails, the task goes back to the
-implementer together with the counterexample, at most twice (proof and review together). This is such a case from the
-database, which its own tests had not noticed:
+implementer together with the counterexample, at most twice (proof and review together). This is the one from the
+log above, which the tests of the implementer had not noticed:
 
 ```text
-POINT Order By: FAIL `SELECT n FROM s ORDER BY -1` (one result column): column numbers count "from 1 on"
-    and "a wrong number fails", so expected `ORDER BY term out of range` as for `0` and `2`, actual
-    `[(1,), (2,), (3,), (4,)]`, so the wrong number is silently ignored [...]
+POINT Reference Dialect: FAIL [...] exact ties are rounded half-to-even instead of away from zero:
+    `echo "SELECT 1000000000000.125, [...]" | python3 -m minidb x`: expected `1000000000000.13|[...]`
+    (SQLite 3.46.1 [...]), actual `1000000000000.12|[...]`; cause is `f"{value + 0.0:.15g}"` in `to_text` [...]
 ```
 
 It was fixed and proven again within the same run, without anybody being asked.
@@ -191,7 +209,7 @@ It was fixed and proven again within the same run, without anybody being asked.
 ## 5. Plan the Rest
 
 The remaining steps are planned the same way. If a task needs the result of others, say so
-in its frontmatter, and release all of them at once:
+in its frontmatter, and hand over all of them at once, each with `/ase-fleet <id>`:
 
 ```yaml
 Id:        db6-constraints
@@ -218,20 +236,29 @@ so that all fleets build the same. Your costs for planning are on top.)
 ## 6. Answer a Question
 
 Sometimes a plan cannot be built. This one demands unique ranks at one place, and shared
-ranks at another. The implementer stopped after 6 seconds and $0.16, instead
-of guessing. The task is `STALLED`, assigned to you, and has a question attached:
+ranks at another. The implementer stopped after 5 seconds and $0.16, instead
+of guessing. The task is `STALLED`, assigned to you, and has a question attached. `/ase-tasks ranking` shows
+the plan together with it:
 
 ```text
-Should players with equal scores share a rank (`1. ann`, `1. bob`, `3. cid`, as in CON "Ties"),
-or should every player get a unique rank (`1. ann`, `2. bob`, `3. cid`, as in DOM "Unique Ranks")?
-
-To continue, answer by changing the plan, and release the task again:
-ase task assign ranking none && ase task status ranking PLANNED
+Should players with equal scores share a rank (`1. ann`, `1. bob`, `3. cid`, as in CON "Ties"), or should every player
+get a unique rank (`1. ann`, `2. bob`, `3. cid`, as in DOM "Unique Ranks", with ties kept in input order)?
 ```
 
-Correct the plan (here: ranks are unique, and equal scores are ordered by name), and run
-the given command. The running fleet takes the task again, and finished it in this case
-for another $0.48.
+Give the answer to the plan, and hand it over again:
+
+```text
+❯ /ase-plan ranking: ranks are unique, and players with equal scores are ordered by their name
+
+The plan `ranking` is ready to build, and your answer settles the question on which the agent
+`slim-implementer` had stopped. [...]
+
+❯ /ase-fleet ranking
+```
+
+The two commands took 3 minutes and $3.90. The running fleet took the task again, and merged it for another $1.21,
+including one repair. For a small correction, it is cheaper to edit the plan yourself, and to release it with the
+command which the attached question names (`ase task assign ranking none && ase task status ranking PLANNED`).
 
 To be told about questions and proven tasks, give the agents a command:
 
