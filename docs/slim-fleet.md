@@ -310,8 +310,9 @@ The parameters, each below `params:` of an agent:
 -   **The proof covers the plan, not more.** In one of the three finished runs, a defect was merged
     which the standard reviewer had found in one of its runs: a crash during the very first write to
     a file of the earlier version can make it unreadable.
--   **The review finds more, but not everything.** On the last task of the database, each of 12 reviews
-    found real severe defects, but only 1 of 6 found the one just named. It costs about $1 and 6 minutes there.
+-   **The review finds more, but not everything.** In 12 reviews of finished versions of the last task, each one found
+    severe defects, but only 1 of 6 found the one just named. Built anew with the review, the task was repaired
+    twice, and then had none of the known defects, for $10.15 instead of $2.61. So use it where a defect is expensive.
 -   **A plan is taken literally.** The more precise its claims, the better the result.
 -   **After a merge, the combination of two tasks is not proven again.**
 -   **Measured with one model on new Python projects,** three runs per fleet, not on a large existing
