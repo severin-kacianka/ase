@@ -9,16 +9,17 @@
     the change set snapshot stay those of the agent engine, and its tag stays the one of the
     other one, so it is run instead of (and never next to) it  */
 
-import type { AgentDefinition } from "../ase-agent-definition-api.js"
-import type { AgentKind }       from "../ase-agent-definition-loader.js"
+import type { AgentDefinition, AgentHookContext, AgentHookTask } from "../ase-agent-definition-api.js"
+import type { AgentKind } from "../ase-agent-definition-loader.js"
 import {
     paramsCommon, projectRoot, promptMax, safety, tagQuestion, tagRetry, tagReviewed, branchDir,
     planPoints, isClaim, isActive, markPlan, blockedBy, escalate, failedBy
 } from "./slim-common.js"
 
-/*  whether a plan changes the specification, whose format the agent tool has to know then  */
-const specifying = (kind: string, plan: string): boolean =>
-    kind.toUpperCase() === "SPECIFYING" || /\bSPEC\b|\bSpecBook\b|\bdocs\/spec\//.test(plan)
+/*  whether a task can change the specification, whose format the agent tool has to know then  */
+const specifying = async (task: AgentHookTask, ctx: AgentHookContext): Promise<boolean> =>
+    task.keys.Kind?.toUpperCase() === "SPECIFYING"
+    || /^\s*- /m.test((await ctx.exec("ase", [ "artifact", "list", "--kind", "spec" ], { cwd: projectRoot })).stdout)
 
 const definition: AgentDefinition = {
     definition:  "builtin:implementer-implement",
@@ -55,6 +56,7 @@ const definition: AgentDefinition = {
             await ctx.update(task, { tags: { remove: [ tagQuestion, ...(review ? [] : [ tagReviewed ]) ] } })
 
             const plan = await ctx.plan(task) ?? ""
+            const spec = await specifying(task, ctx)
             return {
                 text: [
                     `Implement the task plan "${task.id}" below completely. You run unattended: nobody can answer you.`,
@@ -65,7 +67,7 @@ const definition: AgentDefinition = {
                     "-   Do not commit, do not run the command \"ase\" or its tools, and do not touch anything below .ase: this is done for you.",
                     `-   ${safety}`,
                     "    If the plan demands such an operation, realize everything else, and end with the line \"BLOCKED: ...\" (see below) naming it.",
-                    ...(specifying(task.keys.Kind ?? "", plan) ? [
+                    ...(spec ? [
                         `-   Before you change a file of the specification, read its format with: cd ${projectRoot} && ase util meta ase-format-spec ase-format-specbook`,
                         "    (this command is allowed). Keep every changed file conformant to it and to the schema of the project."
                     ] : []),
