@@ -26,7 +26,7 @@ comparing the results with real SQLite, checked the result:
 The standard agents stopped at the last of the seven tasks in each run: their reviewer
 rejected it, and nobody sent it back for repair. The fourth slim run failed on a bug of
 the slim qualifier, which is fixed. The numbers are without the optional review (see below). The details, also the less favorable ones, are in the
-[report](https://github.com/rse/ase-eval/blob/slim-fleet/REPORT-SLIM-FLEET-BIG.md).
+[report](https://github.com/rse/ase-eval/blob/master/REPORT-SLIM-FLEET-BIG.md).
 
 The following shows how you would build this database, with a review of each step. All outputs are from real
 runs, where `[...]` marks something left out, and paths are shortened.
@@ -230,7 +230,7 @@ The measured database consists of these seven tasks. One of the measured runs:
 
 `db4` and `db5` are built from the same state, and conflict in the merge. The integrator
 resolves this on its own. (The measured runs start from
-[given plans](https://github.com/rse/ase-eval/tree/slim-fleet/agent/cases/minidb-fleet/tasks),
+[given plans](https://github.com/rse/ase-eval/tree/master/agent/cases/minidb-fleet/tasks),
 so that all fleets build the same. Your costs for planning are on top.)
 
 ## 6. Answer a Question
