@@ -18,14 +18,14 @@ comparing the results with real SQLite, checked the result:
 
 | | Standard agents | Slim agents |
 |---|---|---|
-| Database finished without help | 0 of 3 runs | 3 of 4 runs |
-| Hidden tests passed | 182 of 182 (last task not merged) | 203 of 203 in each finished run |
-| Cost of a run (mean) | $45.23 | **$18.08** |
-| Time of a run (mean) | 97 min | **47 min** |
+| Database finished without help | 1 of 4 runs | 4 of 5 runs |
+| Hidden tests passed | 203 of 203 in the finished run, else 182 of 182 (last task not merged) | 203 of 203 in each finished run |
+| Cost of a run (mean) | $45.02 | **$18.15** |
+| Time of a run (mean) | 95 min | **48 min** |
 
-The standard agents stopped at the last of the seven tasks in each run: their reviewer
-rejected it, and nobody sent it back for repair. The fourth slim run failed on a bug of
-the slim qualifier, which is fixed. The numbers are without the optional review (see below). The details, also the less favorable ones, are in the
+The standard agents stopped at the last of the seven tasks in three runs: their reviewer
+rejected it, and nobody sent it back for repair. In the fourth run, it was approved. One slim run failed at its
+first task on a bug of the slim qualifier, which is fixed, and is not in the means. The numbers are without the optional review (see below). The details, also the less favorable ones, are in the
 [report](https://github.com/rse/ase-eval/blob/master/REPORT-SLIM-FLEET-BIG.md).
 
 The following shows how you would build this database, with a review of each step. All outputs are from real
@@ -334,15 +334,15 @@ The parameters, each below `params:` of an agent:
 
 ## Limits
 
--   **The proof covers the plan, not more.** In one of the three finished runs, a defect was merged
-    which the standard reviewer had found in one of its runs: a crash during the very first write to
+-   **The proof covers the plan, not more.** In two of the four finished runs, a defect was merged
+    which the standard reviewer had found in its first run, but also missed in its last one: a crash during the very first write to
     a file of the earlier version can make it unreadable.
 -   **The review finds more, but not everything.** In 12 reviews of finished versions of the last task, each one found
     severe defects, but only 1 of 6 found the one just named. Built anew with the review, the task was repaired
     twice, and then had none of the known defects, for $10.15 instead of $2.61. So use it where a defect is expensive.
 -   **A plan is taken literally.** The more precise its claims, the better the result.
 -   **After a merge, the combination of two tasks is not proven again.**
--   **Measured with one model on new Python projects,** three runs per fleet, not on a large existing
+-   **Measured with one model on new Python projects,** four to five runs per fleet, not on a large existing
     code base.
 -   **Two rare cases need another change of ASE** (the branch `fleet-engine-fixes`, until it is merged):
     if the project ignores the entire `.ase/` directory in `.gitignore`, and the worktree of a task contains
